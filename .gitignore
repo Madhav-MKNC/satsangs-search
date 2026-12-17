@@ -4,3 +4,4 @@ database/*
 *.env
 *.pid
 config/*
+__pycache__
