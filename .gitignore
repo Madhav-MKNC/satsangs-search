@@ -1,0 +1,6 @@
+satsangs/*
+temp/*
+database/*
+*.env
+*.pid
+config/*
