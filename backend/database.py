@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import threading
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "fingerprints.db")
@@ -94,7 +95,7 @@ def stats(conn):
         "COALESCE(SUM(CASE WHEN fingerprint_status = 'indexed' THEN duration ELSE 0 END), 0) AS duration "
         "FROM recordings"
     ).fetchone()
-    fp = conn.execute("SELECT COUNT(*) FROM fingerprints").fetchone()[0]
+    fp = fingerprint_count(conn)
     return {
         "total": row["total"],
         "indexed": row["indexed"] or 0,
@@ -102,3 +103,54 @@ def stats(conn):
         "duration": row["duration"] or 0,
         "fingerprints": fp,
     }
+
+
+FP_COUNT_KEY = "fingerprint_count"
+_count_lock = threading.Lock()
+
+
+def fingerprint_count(conn):
+    value = get_meta(conn, FP_COUNT_KEY)
+    if value is not None:
+        try:
+            return int(value)
+        except ValueError:
+            pass
+    # Only one request pays for the initial full count; the rest wait for it.
+    with _count_lock:
+        value = get_meta(conn, FP_COUNT_KEY)
+        if value is not None:
+            try:
+                return int(value)
+            except ValueError:
+                pass
+        count = conn.execute("SELECT COUNT(*) FROM fingerprints").fetchone()[0]
+        with conn:
+            set_meta(conn, FP_COUNT_KEY, count)
+        return count
+
+
+def ensure_fingerprint_count(conn):
+    """Populate the counter once so later stats calls stay O(1)."""
+    if get_meta(conn, FP_COUNT_KEY) is not None:
+        return
+    has_any = conn.execute("SELECT 1 FROM fingerprints LIMIT 1").fetchone() is not None
+    count = 0
+    if has_any:
+        count = conn.execute("SELECT COUNT(*) FROM fingerprints").fetchone()[0]
+    with conn:
+        set_meta(conn, FP_COUNT_KEY, count)
+
+
+def adjust_fingerprint_count(conn, delta):
+    """Call inside the caller's transaction after inserts/deletes."""
+    if delta == 0:
+        return
+    value = get_meta(conn, FP_COUNT_KEY)
+    if value is None:
+        return
+    try:
+        current = int(value)
+    except ValueError:
+        return
+    set_meta(conn, FP_COUNT_KEY, max(0, current + delta))

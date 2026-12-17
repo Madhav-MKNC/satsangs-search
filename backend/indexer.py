@@ -79,7 +79,8 @@ def _error(msg):
 
 
 def _remove_recording(conn, recording_id):
-    conn.execute("DELETE FROM fingerprints WHERE recording_id = ?", (recording_id,))
+    cur = conn.execute("DELETE FROM fingerprints WHERE recording_id = ?", (recording_id,))
+    database.adjust_fingerprint_count(conn, -cur.rowcount)
     conn.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
 
 
@@ -105,11 +106,13 @@ def _store(conn, entry, old, hashes, times, duration):
              "indexed", None),
         )
         rid = cur.lastrowid
+        before = conn.total_changes
         conn.executemany(
             "INSERT OR IGNORE INTO fingerprints (recording_id, fingerprint_hash, timestamp) "
             "VALUES (?, ?, ?)",
             zip((rid for _ in range(len(hashes))), hashes.tolist(), times.tolist()),
         )
+        database.adjust_fingerprint_count(conn, conn.total_changes - before)
 
 
 def _store_failure(conn, entry, old, exc):
@@ -143,6 +146,7 @@ def _run(master_dir, cfg):
             if not database.reset_files():
                 with conn:
                     conn.execute("DELETE FROM fingerprints")
+                    database.set_meta(conn, database.FP_COUNT_KEY, 0)
                     conn.execute(
                         "UPDATE recordings SET fingerprint_status = 'pending', "
                         "error = 'fingerprint algorithm changed; reindex required'"
@@ -156,6 +160,7 @@ def _run(master_dir, cfg):
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (str(fingerprint_engine.FINGERPRINT_VERSION),),
         )
+        database.ensure_fingerprint_count(conn)
         conn.commit()
 
         entries = scanner.scan(master_dir)
