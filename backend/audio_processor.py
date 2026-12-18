@@ -119,6 +119,10 @@ def isolate_vocals(stereo, sample_rate=SAMPLE_RATE):
 
 
 def load_samples(path, cfg, start=None, duration=None):
+    return pcm_to_samples(decode_pcm(path, cfg, start, duration))
+
+
+def load_vocal_samples(path, cfg, start=None, duration=None):
     stereo = pcm_to_samples(decode_pcm(path, cfg, start, duration, channels=2), channels=2)
     if len(stereo) == 0:
         return np.zeros(0, dtype=np.float32)

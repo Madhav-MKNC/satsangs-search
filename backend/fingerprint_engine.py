@@ -18,7 +18,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import maximum_filter
 
-FINGERPRINT_VERSION = 5
+FINGERPRINT_VERSION = 4
 
 SAMPLE_RATE = 11025
 N_FFT = 1024

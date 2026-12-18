@@ -35,7 +35,7 @@ def search_file(path, cfg, max_results=MAX_RESULTS):
             raise RuntimeError("Index uses an older fingerprint algorithm. Reindex required.")
         return []
 
-    samples = audio_processor.load_samples(path, cfg)
+    samples = audio_processor.load_vocal_samples(path, cfg)
     if len(samples) == 0:
         return []
     duration = len(samples) / audio_processor.SAMPLE_RATE
