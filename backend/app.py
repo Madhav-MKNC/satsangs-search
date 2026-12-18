@@ -8,8 +8,10 @@ import config
 import database
 import fingerprint_engine
 import indexer
+import link_fetcher
 import matcher
 import scanner
+import shutil
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
@@ -147,25 +149,42 @@ def api_media(recording_id):
 
 @app.post("/api/search")
 def api_search():
-    upload = request.files.get("clip")
-    if upload is None or not upload.filename:
-        return jsonify({"error": "No clip uploaded"}), 400
-    ext = os.path.splitext(upload.filename)[1].lower()
-    if ext not in UPLOAD_EXTS:
-        return jsonify({"error": f"Unsupported format: {ext or 'unknown'}"}), 400
-    os.makedirs(TEMP_DIR, exist_ok=True)
-    fd, tmp_path = tempfile.mkstemp(dir=TEMP_DIR, suffix=ext)
-    os.close(fd)
+    payload = request.get_json(silent=True) or {}
+    url = (request.form.get("url") or payload.get("url") or "").strip()
+    cfg = config.load()
+    workdir = None
     try:
-        upload.save(tmp_path)
-        results = matcher.search_file(tmp_path, config.load())
-    except Exception as exc:  # noqa: BLE001 - surface processing errors to the client
-        return jsonify({"error": str(exc)}), 500
+        if url:
+            if not link_fetcher.is_supported_url(url):
+                return jsonify({"error": "Unsupported link. Use a YouTube, Instagram or Facebook URL."}), 400
+            try:
+                tmp_path, workdir = link_fetcher.download_audio(url, cfg, TEMP_DIR)
+                results = matcher.search_file(tmp_path, cfg)
+            except Exception as exc:  # noqa: BLE001 - surface fetch errors to the client
+                return jsonify({"error": str(exc)}), 500
+        else:
+            upload = request.files.get("clip")
+            if upload is None or not upload.filename:
+                return jsonify({"error": "No clip or link provided"}), 400
+            ext = os.path.splitext(upload.filename)[1].lower()
+            if ext not in UPLOAD_EXTS:
+                return jsonify({"error": f"Unsupported format: {ext or 'unknown'}"}), 400
+            os.makedirs(TEMP_DIR, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(dir=TEMP_DIR, suffix=ext)
+            os.close(fd)
+            try:
+                upload.save(tmp_path)
+                results = matcher.search_file(tmp_path, cfg)
+            except Exception as exc:  # noqa: BLE001 - surface processing errors to the client
+                return jsonify({"error": str(exc)}), 500
+            finally:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
     finally:
-        try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
+        if workdir:
+            shutil.rmtree(workdir, ignore_errors=True)
     mapping = load_url_mapping()
     for r in results:
         base = mapping.get(r["relative_path"])

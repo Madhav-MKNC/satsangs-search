@@ -168,6 +168,7 @@ function Player({ result }) {
 
 function Search({ cfgOk, needsReindex }) {
   const [file, setFile] = useState(null);
+  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -175,13 +176,15 @@ function Search({ cfgOk, needsReindex }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (!file) return;
+    const link = url.trim();
+    if (!file && !link) return;
     setBusy(true);
     setError("");
     setResult(null);
     setPlaying(null);
     const fd = new FormData();
-    fd.append("clip", file);
+    if (link) fd.append("url", link);
+    else fd.append("clip", file);
     try {
       const resp = await fetch("/api/search", { method: "POST", body: fd });
       const data = await resp.json();
@@ -200,7 +203,18 @@ function Search({ cfgOk, needsReindex }) {
         <label className="muted">Upload a short audio or video clip</label>
         <div className="inline">
           <input type="file" onChange={(e) => setFile(e.target.files[0] || null)} />
-          <button type="submit" disabled={!file || busy}>{busy ? "Searching..." : "Search"}</button>
+        </div>
+        <label className="muted">Or paste a YouTube, Instagram or Facebook link</label>
+        <div className="inline">
+          <input
+            type="text"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=..."
+          />
+          <button type="submit" disabled={(!file && !url.trim()) || busy}>
+            {busy ? (url.trim() ? "Fetching & searching..." : "Searching...") : "Search"}
+          </button>
         </div>
         {needsReindex && (
           <p className="warn">This index uses an older fingerprint algorithm. Run indexing again to rebuild it.</p>

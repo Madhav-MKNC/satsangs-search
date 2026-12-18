@@ -2,3 +2,4 @@ flask>=3.0
 numpy>=1.26
 scipy>=1.11
 imageio-ffmpeg>=0.5
+yt-dlp>=2024.1
