@@ -232,6 +232,9 @@ function Search({ cfgOk, needsReindex }) {
                     Confidence {r.confidence}% ({r.score} matching fingerprints)
                   </span>
                   <button onClick={() => setPlaying(r)}>Play from here</button>
+                  {r.web_url && (
+                    <a href={r.web_url} target="_blank" rel="noopener noreferrer">Open on web</a>
+                  )}
                 </div>
               </div>
             ))}

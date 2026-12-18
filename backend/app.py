@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 
@@ -13,6 +14,15 @@ import scanner
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 TEMP_DIR = os.path.join(BASE_DIR, "temp")
+URL_MAPPING_PATH = os.path.join(BASE_DIR, "url_mapping.json")
+
+
+def load_url_mapping():
+    try:
+        with open(URL_MAPPING_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 UPLOAD_EXTS = scanner.AUDIO_EXTS | scanner.VIDEO_EXTS
 MIME_TYPES = {
     ".mp3": "audio/mpeg", ".wav": "audio/wav", ".flac": "audio/flac",
@@ -156,6 +166,10 @@ def api_search():
             os.remove(tmp_path)
         except OSError:
             pass
+    mapping = load_url_mapping()
+    for r in results:
+        base = mapping.get(r["relative_path"])
+        r["web_url"] = f"{base}#t={int(r['timestamp'])}" if base else None
     return jsonify({
         "results": results,
         "confident": bool(results and results[0]["confidence"] >= 60),
