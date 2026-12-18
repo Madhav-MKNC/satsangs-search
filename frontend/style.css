@@ -19,7 +19,7 @@ body {
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
 nav { display: flex; gap: 6px; }
-nav button, .inline button, .result button {
+nav button, .inline button, .result button, .result .btn {
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--border);
@@ -29,7 +29,9 @@ nav button, .inline button, .result button {
   font: inherit;
   text-transform: capitalize;
 }
-nav button:hover, .inline button:hover, .result button:hover { border-color: var(--accent); }
+nav button:hover, .inline button:hover, .result button:hover, .result .btn:hover { border-color: var(--accent); }
+.result .btn { border-color: var(--accent); color: var(--accent); text-decoration: none; display: inline-block; }
+.result .btn:hover { background: var(--accent); color: #fff; }
 nav button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
 .panel {

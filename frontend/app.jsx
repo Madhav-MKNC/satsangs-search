@@ -233,7 +233,7 @@ function Search({ cfgOk, needsReindex }) {
                   </span>
                   <button onClick={() => setPlaying(r)}>Play from here</button>
                   {r.web_url && (
-                    <a href={r.web_url} target="_blank" rel="noopener noreferrer">Open on web</a>
+                    <a className="btn" href={r.web_url} target="_blank" rel="noopener noreferrer">Open on web</a>
                   )}
                 </div>
               </div>
